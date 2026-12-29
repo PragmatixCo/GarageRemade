@@ -46,8 +46,13 @@ a { color: inherit; text-underline-offset: 0.21em; }
 }
 
 .gr-card {
+  --gr-heading: var(--gr-near-black);
+  --gr-text: var(--gr-graphite);
+  --gr-focus-inner: var(--gr-clean-white);
+  --gr-focus-outer: var(--gr-near-black);
   padding: var(--gr-space-6);
   background: var(--gr-canvas);
+  color: var(--gr-text);
   border: 1px solid var(--gr-line);
   border-radius: var(--gr-radius);
 }
@@ -75,7 +80,7 @@ a { color: inherit; text-underline-offset: 0.21em; }
 .gr-button:disabled {
   background: var(--gr-surface);
   border-color: var(--gr-line);
-  color: var(--gr-on-disabled);
+  color: var(--gr-muted-text);
   text-decoration: none;
   cursor: default;
 }
@@ -94,6 +99,7 @@ a { color: inherit; text-underline-offset: 0.21em; }
 }
 
 .gr-field textarea { resize: vertical; }
+.gr-field ::placeholder { color: var(--gr-muted-text); opacity: 1; }
 .gr-field [aria-invalid="true"] { border-color: var(--gr-error); }
 .gr-field-error { color: var(--gr-error); }
 .gr-meta { font-size: var(--gr-type-small); }

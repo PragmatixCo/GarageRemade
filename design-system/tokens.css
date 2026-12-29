@@ -32,7 +32,7 @@
   --gr-on-inverse: var(--gr-clean-white);
   --gr-line: #c6c6c6;
   --gr-control-border: #707070;
-  --gr-on-disabled: #575757;
+  --gr-muted-text: #575757;
   --gr-error: #a32020;
   --gr-focus-inner: var(--gr-clean-white);
   --gr-focus-outer: var(--gr-near-black);

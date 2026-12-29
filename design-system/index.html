@@ -11,9 +11,9 @@
 </head>
 <body>
   <a class="gr-skip gr-button" href="#main">Skip to content</a>
-  <header class="site-header">
+  <header class="site-header" id="top" tabindex="-1">
     <div class="gr-wrap site-header-inner">
-      <a class="brand" href="#main"><img src="./assets/logo.svg" width="815" height="277" alt="GarageRemade"></a>
+      <a class="brand" href="#top"><img src="./assets/logo.svg" width="815" height="277" alt="GarageRemade"></a>
       <nav class="gr-row" aria-label="Preview sections">
         <a href="#services">Services</a>
         <a href="#process">Our process</a>
@@ -81,7 +81,7 @@
       <div class="gr-wrap gr-stack">
         <h2 id="foundations-title">Design tokens</h2>
         <p>Inter 700 for headings and actions. Inter 400 for body copy and labels outside forms.</p>
-        <ul class="swatches gr-grid">
+        <ul class="swatches gr-grid" role="list">
           <li class="swatch swatch--black"><strong>Near-black</strong><code>#000201</code></li>
           <li class="swatch swatch--orange"><strong>Signal orange</strong><code>#FF671F</code></li>
           <li class="swatch swatch--graphite"><strong>Graphite</strong><code>#383838</code></li>
@@ -91,6 +91,6 @@
       </div>
     </section>
   </main>
-  <footer class="site-footer"><div class="gr-wrap gr-row"><p>GarageRemade design system</p><a href="#main">Back to top</a></div></footer>
+  <footer class="site-footer"><div class="gr-wrap gr-row"><p>GarageRemade design system</p><a href="#top">Back to top</a></div></footer>
 </body>
 </html>
