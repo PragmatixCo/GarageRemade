@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
+import { authCookieOptions } from '@/lib/supabase-cookies';
 
 export async function authClient({ writable = false } = {}) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -8,6 +9,7 @@ export async function authClient({ writable = false } = {}) {
   if (!url || !key) return null;
   const store = await cookies();
   return createServerClient(url, key, {
+    cookieOptions: authCookieOptions(),
     cookies: {
       getAll: () => store.getAll(),
       setAll: (items) => {
