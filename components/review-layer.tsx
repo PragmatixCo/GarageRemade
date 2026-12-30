@@ -79,20 +79,22 @@ export function ReviewLayer() {
   useEffect(() => {
     if (!enabled || !path) return;
     let controller: AbortController | null = null;
+    let loaded = false;
     async function load() {
       controller?.abort();
       const current = new AbortController();
       controller = current;
-      setStatus('loading');
-      setPins([]);
-      setPositions([]);
+      if (!loaded) setStatus('loading');
       try {
         const query = new URLSearchParams({ path });
-        if (viaLink.current) query.set('pin', viaLink.current);
+        if (loaded) query.set('access', '1');
+        else if (viaLink.current) query.set('pin', viaLink.current);
         const response = await fetch(`/api/review?${query}`, { cache: 'no-store', signal: current.signal });
         const result = await response.json();
         if (current.signal.aborted) return;
         if (!response.ok) throw new Error(result.message ?? 'The review service is unavailable.');
+        if (loaded) return;
+        loaded = true;
         setPins(result.pins);
         setNextOffset(result.nextOffset ?? null);
         setStatus('ready');
@@ -106,7 +108,11 @@ export function ReviewLayer() {
         }
       } catch (error) {
         if (!current.signal.aborted) {
+          loaded = false;
           setStatus('error');
+          setPins([]);
+          setPositions([]);
+          setNextOffset(null);
           setDraft(null);
           setDraftText('');
           setPlacing(false);

@@ -11,7 +11,7 @@ pnpm test
 pnpm build
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The marketing pages work independently of Supabase. The consultation form can prepare an email draft when online intake is unavailable. All garage pictures and video on the current site are labelled illustrative concepts.
+Open [http://localhost:3000](http://localhost:3000). The marketing pages work independently of Supabase. With JavaScript enabled, the consultation form can prepare an email draft if online intake is unavailable. The consultation page also lists direct contact details. All garage pictures and video on the current site are labelled illustrative concepts.
 
 ## Supabase and private review
 
@@ -24,6 +24,6 @@ Only explicitly approved, authenticated reviewers can read or write pins. If a p
 
 ## Consultation intake
 
-When the database is configured, the server validates and stores each request before returning receipt. It accepts a request ID to prevent duplicate records on retry. `POSTMARK_SERVER_TOKEN` and `CONSULTATION_FROM_EMAIL` enable transactional staff notifications to `CONSULTATION_TO_EMAIL` or the confirmed GarageRemade inbox. Use a Postmark-verified sender. Review `notification_status` in Supabase for saved requests whose notification is missing or failed. [Postmark Email API](https://postmarkapp.com/developer/api/email-api)
+When the database is configured, the server validates and stores each request before confirming receipt. The form includes a request ID so resubmitting the same request reuses the saved record. View incoming requests in the `garageremade_consultations` table in Supabase. New requests have `notification_status = 'unconfigured'`. Automatic staff notifications are deferred until the GarageRemade inbox is ready and a notification worker can retry delivery independently of the form.
 
 Vercel Git deployments are paused by the repository config. Search indexing requires the explicit production indexing flag. Use placeholder imagery and synthetic enquiries while reviewing the site.

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { randomUUID } from 'node:crypto';
 import { ConsultationForm } from '@/components/consultation-form';
 import { PageIntro } from '@/components/marketing';
 import { business, services } from '@/lib/content';
@@ -28,7 +29,7 @@ export default async function ConsultationPage({ searchParams }: { searchParams:
             {!canSubmit && <p className="gr-meta">Use the form to prepare an email, or contact us directly.</p>}
           </div>
           <div data-review-anchor="consultation-form" data-review-label="Consultation form">
-            <ConsultationForm selected={selected} canSubmit={canSubmit} initialNotice={notice && Object.hasOwn(notices, notice) ? notices[notice] : ''} />
+            <ConsultationForm requestId={randomUUID()} selected={selected} canSubmit={canSubmit} initialNotice={notice && Object.hasOwn(notices, notice) ? notices[notice] : ''} />
           </div>
         </div>
       </section>
