@@ -7,10 +7,14 @@ const privateHeaders = [
 
 const config: NextConfig = {
   poweredByHeader: false,
+  outputFileTracingIncludes: {
+    '/design-review/**': ['./design-system/index.html', './design-system/styles.html'],
+  },
   async headers() {
     return [
       { source: '/:path*', headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }] },
       { source: '/admin', headers: privateHeaders },
+      { source: '/design-review/:path*', headers: privateHeaders },
       { source: '/auth/:path*', headers: privateHeaders },
       { source: '/api/review', headers: privateHeaders },
     ];

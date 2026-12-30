@@ -1,19 +1,17 @@
 import type { Metadata } from 'next';
 import Script from 'next/script';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { reviewAccess } from '@/lib/supabase-server';
 
 export const metadata: Metadata = { title: 'Stage 1 design review', robots: { index: false, follow: false } };
-export const dynamicParams = false;
-
-export function generateStaticParams() {
-  return [{ sample: [] }, { sample: ['foundations'] }];
-}
+export const dynamic = 'force-dynamic';
 
 export default async function DesignReview({ params }: { params: Promise<{ sample?: string[] }> }) {
   const { sample = [] } = await params;
   if (sample.length > 1 || (sample.length === 1 && sample[0] !== 'foundations')) notFound();
+  if ((await reviewAccess()).level !== 'reviewer') redirect('/admin');
   const foundations = sample[0] === 'foundations';
   const file = foundations ? 'styles.html' : 'index.html';
   // These files are the checked-in design specimens. The review route never accepts HTML from a request.

@@ -22,4 +22,4 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ['/admin'] };
+export const config = { matcher: ['/admin', '/design-review/:path*'] };
