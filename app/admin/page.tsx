@@ -1,0 +1,55 @@
+import type { Metadata } from 'next';
+import { PageIntro, SiteHeader } from '@/components/marketing';
+import { validReviewPath } from '@/lib/inputs';
+import { pinFields, type ReviewPin } from '@/lib/review-types';
+import { reviewAccess } from '@/lib/supabase-server';
+
+export const metadata: Metadata = { title: 'Private site review', robots: { index: false, follow: false } };
+export const dynamic = 'force-dynamic';
+
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
+  const { notice } = await searchParams;
+  const access = await reviewAccess();
+  let pins: ReviewPin[] = [];
+  let unavailable = false;
+  if (access.level === 'reviewer') {
+    const { data, error } = await access.client.from('garageremade_review_pins').select(pinFields).order('created_at', { ascending: false }).limit(200);
+    pins = data ?? [];
+    unavailable = Boolean(error);
+  }
+  return (
+    <>
+      <SiteHeader />
+      <main id="main" tabIndex={-1}>
+        <PageIntro title="Private site review" summary="Pin comments to the website and review the notes you want addressed." />
+        <section className="gr-section"><div className="gr-wrap gr-stack">
+          {access.level === 'unconfigured' && <p>Site review is unavailable until the GarageRemade Supabase project is connected.</p>}
+          {access.level === 'unavailable' && <p>The review service is temporarily unavailable. Try again after the database setup is complete.</p>}
+          {access.level === 'denied' && <p>This Google account doesn’t have access to GarageRemade site review.</p>}
+          {access.level === 'anonymous' && <>
+            {notice === 'signin' && <p role="alert">Google sign-in could not be completed. Please try again.</p>}
+            <form method="post" action="/auth/google"><button className="gr-button" type="submit">Continue with Google</button></form>
+          </>}
+          {access.level === 'reviewer' && <>
+            <div className="gr-row admin-actions">
+              <a className="gr-button" href="/?review=on">Turn on page comments</a>
+              <form method="post" action="/auth/sign-out"><button className="gr-button gr-button--secondary" type="submit">Sign out</button></form>
+            </div>
+            <h2>Website comments</h2>
+            {unavailable && <p role="alert">The comments could not be loaded.</p>}
+            {!unavailable && !pins.length && <p>No comments yet.</p>}
+            {pins.length > 0 && <ul className="admin-comments">
+              {pins.filter((pin) => validReviewPath(pin.path)).map((pin) => <li className="gr-card gr-stack" key={pin.id}>
+                <p>{pin.body}</p>
+                <p className="gr-meta">{pin.resolved_at ? 'Resolved' : 'Open'} · {pin.path} · {pin.anchor}</p>
+                <a href={`${pin.path}?review=on&pin=${encodeURIComponent(pin.id)}`}>Open comment on page</a>
+              </li>)}
+            </ul>}
+          </>}
+          {(access.level === 'denied' || access.level === 'unavailable') && <form method="post" action="/auth/sign-out"><button className="gr-button gr-button--secondary" type="submit">Sign out</button></form>}
+          <a href="/">Back to GarageRemade</a>
+        </div></section>
+      </main>
+    </>
+  );
+}

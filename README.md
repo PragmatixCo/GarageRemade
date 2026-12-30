@@ -1,0 +1,29 @@
+# GarageRemade
+
+The Next.js app serves the public pages. The Stage 1 specimen remains viewable at `design-system/index.html`. The build copies its shared assets into `public/design-system`.
+
+## Local development
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+pnpm test
+pnpm build
+```
+
+Open [http://localhost:3000](http://localhost:3000). The marketing pages work independently of Supabase. The consultation form can prepare an email draft when online intake is unavailable. All garage pictures and video on the current site are labelled illustrative concepts.
+
+## Supabase and private review
+
+1. Apply `supabase/migrations/20261230015333_garageremade_launch_site.sql` to environments that lack this migration. Provision the approved review email in `garageremade_private.review_admins` via a database administrator. The address must match a verified Google identity.
+2. Copy `.env.example` to `.env.local` and set the Supabase URL and publishable key. Keep `SUPABASE_SECRET_KEY` on the server. The app uses it only for consultation writes. Check the official key guide before selecting a key. [Supabase API keys](https://supabase.com/docs/guides/api/api-keys)
+3. Enable the Google provider in Supabase Auth with the approved Google OAuth client. Register the Supabase Auth callback in Google Cloud and allow the exact application callback, such as `http://localhost:3000/auth/callback`, in Supabase. The callback address must use the hostname actually opened in the browser. Add an approved Preview URL separately when it exists. [Supabase Google sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) · [Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
+4. Open `/admin`, sign in with Google and turn on page comments. Select **Add pin** and click a spot on the site, or choose a section using the keyboard-friendly picker. Pins store the page, a position relative to the closest named element, and their comment. **Resolve** and **Reopen** are available in the page’s comments panel.
+
+Only explicitly approved, authenticated reviewers can read or write pins. If a page changes substantially, a pin remains attached to its named section or falls back to its page position.
+
+## Consultation intake
+
+When the database is configured, the server validates and stores each request before returning receipt. It accepts a request ID to prevent duplicate records on retry. `POSTMARK_SERVER_TOKEN` and `CONSULTATION_FROM_EMAIL` enable transactional staff notifications to `CONSULTATION_TO_EMAIL` or the confirmed GarageRemade inbox. Use a Postmark-verified sender. Review `notification_status` in Supabase for saved requests whose notification is missing or failed. [Postmark Email API](https://postmarkapp.com/developer/api/email-api)
+
+Vercel Git deployments are paused by the repository config. Search indexing requires the explicit production indexing flag. Use placeholder imagery and synthetic enquiries while reviewing the site.

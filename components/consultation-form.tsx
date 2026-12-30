@@ -1,0 +1,76 @@
+'use client';
+
+import { useRef, useState, type FormEvent } from 'react';
+import { business, services } from '@/lib/content';
+import { currentCampaign } from './campaign';
+
+type Props = { selected: string; canSubmit: boolean; initialNotice: string };
+
+export function ConsultationForm({ selected, canSubmit, initialNotice }: Props) {
+  const requestId = useRef<string | null>(null);
+  const saving = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState(initialNotice);
+  const [sent, setSent] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving.current) return;
+    const form = event.currentTarget;
+    const inputs = new URLSearchParams();
+    for (const [key, value] of new FormData(form)) if (typeof value === 'string') inputs.append(key, value);
+    if (!canSubmit) {
+      const service = services.find(({ slug }) => slug === inputs.get('service'))?.title ?? 'Not sure yet';
+      const body = `Name: ${inputs.get('name')}\nEmail: ${inputs.get('email')}\nPhone: ${inputs.get('phone') || 'Not supplied'}\nMunicipality: ${inputs.get('municipality')}\nService: ${service}\n\n${inputs.get('details')}`;
+      location.href = `mailto:${business.email}?subject=${encodeURIComponent('GarageRemade consultation request')}&body=${encodeURIComponent(body)}`;
+      setMessage('Send the draft from your email app, or call us if it doesn’t open.');
+      return;
+    }
+    requestId.current ??= crypto.randomUUID();
+    inputs.set('id', requestId.current);
+    for (const [key, value] of Object.entries(currentCampaign())) inputs.set(key, value);
+    saving.current = true;
+    setPending(true);
+    setMessage('');
+    try {
+      const response = await fetch('/api/consultation', { method: 'POST', body: inputs, headers: { Accept: 'application/json' } });
+      const result = await response.json();
+      if (!response.ok) {
+        // A rejection with a known response can be corrected and sent as a fresh request.
+        if ([400, 403, 413, 415, 429].includes(response.status)) requestId.current = null;
+        setMessage(result.message ?? 'Please try again, email us or call us.');
+        return;
+      }
+      setSent(true);
+      form.reset();
+      setMessage('Your request was received. We’ll use your contact details to follow up.');
+    } catch {
+      setMessage('We couldn’t confirm receipt. Try again, or contact us by phone or email.');
+    } finally {
+      saving.current = false;
+      setPending(false);
+    }
+  }
+
+  return (
+    <form className="gr-card gr-stack contact-form" action="/api/consultation" method="post" onSubmit={submit} aria-describedby="contact-privacy" onInput={() => !sent && setMessage('')}>
+      <fieldset disabled={pending || sent} className="gr-stack contact-fields">
+        <legend>Tell us about your project</legend>
+        <div className="gr-field"><label htmlFor="name">Name</label><input id="name" name="name" required maxLength={100} autoComplete="name" /></div>
+        <div className="contact-row">
+          <div className="gr-field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" required maxLength={254} autoComplete="email" /></div>
+          <div className="gr-field"><label htmlFor="phone">Phone <span className="gr-meta">(optional)</span></label><input id="phone" name="phone" type="tel" maxLength={30} autoComplete="tel" /></div>
+        </div>
+        <div className="contact-row">
+          <div className="gr-field"><label htmlFor="municipality">Municipality</label><input id="municipality" name="municipality" required maxLength={100} autoComplete="address-level2" /></div>
+          <div className="gr-field"><label htmlFor="service">What interests you?</label><select id="service" name="service" defaultValue={selected}><option value="not-sure">I’m still deciding</option>{services.map(({ slug, title }) => <option value={slug} key={slug}>{title}</option>)}</select></div>
+        </div>
+        <div className="gr-field"><label htmlFor="details">What would you like to improve?</label><textarea id="details" name="details" required rows={4} maxLength={1500} /></div>
+        <div hidden><label htmlFor="website">Leave this field blank</label><input id="website" name="website" tabIndex={-1} autoComplete="off" /></div>
+        <div><button className="gr-button" type="submit">{pending ? 'Sending…' : canSubmit ? 'Request a consultation' : 'Open email draft'}</button></div>
+      </fieldset>
+      <p id="contact-privacy" className="gr-meta">We’ll use your details to respond to your request. <a href="/privacy">Read the privacy notice</a>.</p>
+      <p className="form-feedback" role="status" aria-live="polite">{message}</p>
+    </form>
+  );
+}

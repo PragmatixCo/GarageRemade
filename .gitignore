@@ -1,0 +1,9 @@
+/node_modules/
+/.next/
+/public/design-system/
+/next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example
+/.vercel/
+/.local/

@@ -1,0 +1,20 @@
+import type { NextConfig } from 'next';
+
+const privateHeaders = [
+  { key: 'Cache-Control', value: 'private, no-store' },
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+];
+
+const config: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [
+      { source: '/:path*', headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }] },
+      { source: '/admin', headers: privateHeaders },
+      { source: '/auth/:path*', headers: privateHeaders },
+      { source: '/api/review', headers: privateHeaders },
+    ];
+  },
+};
+
+export default config;
