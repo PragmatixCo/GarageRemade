@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { isUuid, validReviewPath } from '@/lib/inputs';
-import { reviewPreferenceKey, reviewSignOutKey, type PinLocation, type ReviewPin } from '@/lib/review-types';
+import { reviewPageSize, reviewPreferenceKey, reviewSignOutKey, type PinLocation, type ReviewPin } from '@/lib/review-types';
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
@@ -58,10 +58,18 @@ export function ReviewLayer() {
   const [busy, setBusy] = useState(false);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
   const viaLink = useRef<string | null>(null);
+  const selectedPin = useRef<string | null>(null);
+  const loadedPages = useRef(1);
+  const listRevision = useRef(0);
   const noteBox = useRef<HTMLTextAreaElement>(null);
   const panelHeading = useRef<HTMLHeadingElement>(null);
   const commentsButton = useRef<HTMLButtonElement>(null);
   const sectionButton = useRef<HTMLButtonElement>(null);
+
+  function selectPin(id: string | null) {
+    selectedPin.current = id;
+    setSelected(id);
+  }
 
   useEffect(() => {
     const current = location.pathname;
@@ -80,45 +88,70 @@ export function ReviewLayer() {
     if (!enabled || !path) return;
     let controller: AbortController | null = null;
     let loaded = false;
+    let failedRefresh = false;
     async function load() {
-      controller?.abort();
+      if (controller) return;
       const current = new AbortController();
       controller = current;
+      const revision = listRevision.current;
+      let denied = false;
       if (!loaded) setStatus('loading');
       try {
-        const query = new URLSearchParams({ path });
-        if (loaded) query.set('access', '1');
-        else if (viaLink.current) query.set('pin', viaLink.current);
-        const response = await fetch(`/api/review?${query}`, { cache: 'no-store', signal: current.signal });
-        const result = await response.json();
-        if (current.signal.aborted) return;
-        if (!response.ok) throw new Error(result.message ?? 'The review service is unavailable.');
-        if (loaded) return;
+        const comments = new Map<string, ReviewPin>();
+        const linkedId = viaLink.current;
+        const requestedPin = linkedId ?? selectedPin.current;
+        let extraPin: ReviewPin | undefined;
+        let offset: number | null = 0;
+        for (let page = 0; page < loadedPages.current && offset !== null; page++) {
+          const query = new URLSearchParams({ path, offset: String(offset) });
+          if (page === 0 && requestedPin) query.set('pin', requestedPin);
+          const response = await fetch(`/api/review?${query}`, { cache: 'no-store', signal: current.signal });
+          denied = response.status === 401 || response.status === 403;
+          const result: { pins: ReviewPin[]; nextOffset: number | null; message?: string } = await response.json();
+          if (current.signal.aborted) return;
+          if (!response.ok) throw new Error(result.message ?? 'The review service is unavailable.');
+          const pagePins = result.pins;
+          for (const pin of pagePins.slice(0, reviewPageSize)) comments.set(pin.id, pin);
+          if (page === 0) extraPin = pagePins[reviewPageSize];
+          offset = result.nextOffset ?? null;
+        }
+        if (extraPin && !comments.has(extraPin.id)) comments.set(extraPin.id, extraPin);
+        if (listRevision.current === revision) {
+          setPins([...comments.values()]);
+          setNextOffset(offset);
+        }
         loaded = true;
-        setPins(result.pins);
-        setNextOffset(result.nextOffset ?? null);
+        if (failedRefresh) setMessage('');
+        failedRefresh = false;
         setStatus('ready');
-        const linked = (result.pins as ReviewPin[]).find((pin) => pin.id === viaLink.current);
+        const linked = linkedId ? comments.get(linkedId) : undefined;
         viaLink.current = null;
         if (linked) {
-          setSelected(linked.id);
+          selectPin(linked.id);
           setShowPanel(true);
           setShowResolved(Boolean(linked.resolved_at));
           scrollToPin(linked);
         }
       } catch (error) {
         if (!current.signal.aborted) {
-          loaded = false;
           setStatus('error');
-          setPins([]);
-          setPositions([]);
-          setNextOffset(null);
-          setDraft(null);
-          setDraftText('');
           setPlacing(false);
-          setSelected(null);
+          if (denied) {
+            loaded = false;
+            loadedPages.current = 1;
+            listRevision.current++;
+            setPins([]);
+            setPositions([]);
+            setNextOffset(null);
+            setDraft(null);
+            setDraftText('');
+            selectPin(null);
+          }
+          failedRefresh = true;
           setMessage(error instanceof Error ? error.message : 'The review service is unavailable.');
         }
+      } finally {
+        if (controller === current) controller = null;
       }
     }
     function recheck() { if (!document.hidden) void load(); }
@@ -220,7 +253,7 @@ export function ReviewLayer() {
   }
 
   function choose(pin: ReviewPin) {
-    setSelected(pin.id);
+    selectPin(pin.id);
     setShowPanel(true);
     scrollToPin(pin);
   }
@@ -237,6 +270,8 @@ export function ReviewLayer() {
         return;
       }
       if (!response.ok) throw new Error(result.message);
+      loadedPages.current = 1 + nextOffset / reviewPageSize;
+      listRevision.current++;
       setPins((items) => [...items, ...(result.pins as ReviewPin[]).filter((pin) => !items.some(({ id }) => id === pin.id))]);
       setNextOffset(result.nextOffset ?? null);
     } catch { setMessage('Could not load older comments.'); }
@@ -265,10 +300,11 @@ export function ReviewLayer() {
     const body = new FormData(event.currentTarget).get('comment');
     const pin = await changePin('POST', { ...draft, body, path });
     if (pin) {
+      listRevision.current++;
       setPins((list) => [pin, ...list]);
       setDraft(null);
       setDraftText('');
-      setSelected(pin.id);
+      selectPin(pin.id);
       setMessage('Comment pinned.');
     }
   }
@@ -276,8 +312,9 @@ export function ReviewLayer() {
   async function resolve(pin: ReviewPin) {
     const updated = await changePin('PATCH', { id: pin.id, resolved: !pin.resolved_at });
     if (updated) {
+      listRevision.current++;
       setPins((list) => list.map((item) => item.id === pin.id ? updated : item));
-      if (updated.resolved_at && !showResolved) setSelected(null);
+      if (updated.resolved_at && !showResolved) selectPin(null);
       setMessage(updated.resolved_at ? 'Comment resolved.' : 'Comment reopened.');
     }
   }
@@ -288,7 +325,7 @@ export function ReviewLayer() {
     <div className="review-ui" data-review-ui>
       {status === 'ready' && !placing && positions.map(({ id, left, top, index }) => (
         <button className="review-pin" type="button" key={id} style={{ left, top }} aria-label={`Open comment ${index}`}
-          onClick={() => { setSelected(id); setShowPanel(true); }}>{index}</button>
+          onClick={() => { selectPin(id); setShowPanel(true); }}>{index}</button>
       ))}
       {status === 'ready' && showPanel && <aside className="review-panel gr-card gr-stack" aria-label="Comments on this page" onKeyDown={(event) => { if (event.key === 'Escape') closePanel(); }}>
         <div className="review-heading gr-row"><h2 ref={panelHeading} tabIndex={-1}>Page comments</h2><button className="review-link" type="button" onClick={closePanel}>Close</button></div>

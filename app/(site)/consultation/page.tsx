@@ -8,8 +8,6 @@ export const metadata: Metadata = { title: 'Request a garage consultation', alte
 
 const notices: Record<string, string> = {
   received: 'Your request was received. We’ll use your contact details to follow up.',
-  invalid: 'Please check your details and try again.',
-  unavailable: 'Online submission is unavailable. Please email or call us.',
 };
 
 export default async function ConsultationPage({ searchParams }: { searchParams: Promise<{ service?: string; notice?: string }> }) {
@@ -26,7 +24,7 @@ export default async function ConsultationPage({ searchParams }: { searchParams:
             <a href={`tel:${business.tel}`}>{business.phone}</a><a href={`mailto:${business.email}`}>{business.email}</a>
             <address>{business.street}<br />{business.city}</address>
             <p>We work across the GTA and confirm availability for your municipality when we follow up.</p>
-            {!canSubmit && <p className="gr-meta">Use the form to prepare an email, or contact us directly.</p>}
+            {!canSubmit && <p className="gr-meta">Online submission is unavailable. You can contact us directly.</p>}
           </div>
           <div data-review-anchor="consultation-form" data-review-label="Consultation form">
             <ConsultationForm requestId={randomUUID()} selected={selected} canSubmit={canSubmit} initialNotice={notice && Object.hasOwn(notices, notice) ? notices[notice] : ''} />

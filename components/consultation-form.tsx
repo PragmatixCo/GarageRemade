@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { business, services } from '@/lib/content';
 import { currentCampaign } from './campaign';
 
@@ -13,6 +13,11 @@ export function ConsultationForm({ requestId, selected, canSubmit, initialNotice
   const [message, setMessage] = useState(initialNotice);
   const [sent, setSent] = useState(false);
   const [offerDraft, setOfferDraft] = useState(false);
+  const [draftAvailable, setDraftAvailable] = useState(false);
+
+  useEffect(() => {
+    if (!canSubmit) setDraftAvailable(true);
+  }, [canSubmit]);
 
   function openEmailDraft(inputs: FormData) {
     const service = services.find(({ slug }) => slug === inputs.get('service'))?.title ?? 'Not sure yet';
@@ -62,6 +67,8 @@ export function ConsultationForm({ requestId, selected, canSubmit, initialNotice
       setPending(false);
     }
   }
+
+  if (!canSubmit && !draftAvailable) return null;
 
   return (
     <form className="gr-card gr-stack contact-form" action="/api/consultation" method="post" onSubmit={submit} aria-describedby="contact-privacy" onInput={() => !sent && setMessage('')}>
