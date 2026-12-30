@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { isUuid, validReviewPath } from '@/lib/inputs';
-import type { PinLocation, ReviewPin } from '@/lib/review-types';
+import { reviewPreferenceKey, type PinLocation, type ReviewPin } from '@/lib/review-types';
 
-const storageKey = 'garage-remade-review';
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
 type Point = { id: string; left: number; top: number; index: number };
@@ -16,6 +15,11 @@ function findAnchor(anchor: string) {
 
 function bounds(anchor: string) {
   return (findAnchor(anchor) ?? findAnchor('page') ?? document.body).getBoundingClientRect();
+}
+
+function scrollToPin(pin: PinLocation) {
+  const rect = bounds(pin.anchor);
+  window.scrollBy({ top: rect.top + rect.height * pin.y - innerHeight * 0.45, behavior: 'instant' });
 }
 
 function preferences() {
@@ -30,8 +34,8 @@ function preferences() {
   }
   let enabled = openRequested;
   try {
-    if (openRequested) localStorage.setItem(storageKey, 'on');
-    enabled ||= localStorage.getItem(storageKey) === 'on';
+    if (openRequested) localStorage.setItem(reviewPreferenceKey, 'on');
+    enabled ||= localStorage.getItem(reviewPreferenceKey) === 'on';
   } catch { /* Storage is optional for the current page. */ }
   return { enabled, target: isUuid(target) ? target : null };
 }
@@ -45,14 +49,19 @@ export function ReviewLayer() {
   const [showPanel, setShowPanel] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [draft, setDraft] = useState<PinLocation | null>(null);
+  const [draftText, setDraftText] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [section, setSection] = useState('page');
   const [targets, setTargets] = useState<{ id: string; label: string }[]>([]);
   const [showResolved, setShowResolved] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
   const viaLink = useRef<string | null>(null);
   const noteBox = useRef<HTMLTextAreaElement>(null);
+  const panelHeading = useRef<HTMLHeadingElement>(null);
+  const commentsButton = useRef<HTMLButtonElement>(null);
+  const sectionButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const current = location.pathname;
@@ -69,29 +78,64 @@ export function ReviewLayer() {
 
   useEffect(() => {
     if (!enabled || !path) return;
-    const controller = new AbortController();
-    (async () => {
+    let controller: AbortController | null = null;
+    async function load() {
+      controller?.abort();
+      const current = new AbortController();
+      controller = current;
+      setStatus('loading');
+      setPins([]);
+      setPositions([]);
       try {
-        const response = await fetch(`/api/review?path=${encodeURIComponent(path)}`, { cache: 'no-store', signal: controller.signal });
+        const query = new URLSearchParams({ path });
+        if (viaLink.current) query.set('pin', viaLink.current);
+        const response = await fetch(`/api/review?${query}`, { cache: 'no-store', signal: current.signal });
         const result = await response.json();
+        if (current.signal.aborted) return;
         if (!response.ok) throw new Error(result.message ?? 'The review service is unavailable.');
         setPins(result.pins);
+        setNextOffset(result.nextOffset ?? null);
         setStatus('ready');
         const linked = (result.pins as ReviewPin[]).find((pin) => pin.id === viaLink.current);
+        viaLink.current = null;
         if (linked) {
           setSelected(linked.id);
           setShowPanel(true);
           setShowResolved(Boolean(linked.resolved_at));
-          findAnchor(linked.anchor)?.scrollIntoView({ block: 'center' });
+          scrollToPin(linked);
         }
       } catch (error) {
-        if (!controller.signal.aborted) {
+        if (!current.signal.aborted) {
           setStatus('error');
+          setDraft(null);
+          setDraftText('');
+          setPlacing(false);
+          setSelected(null);
           setMessage(error instanceof Error ? error.message : 'The review service is unavailable.');
         }
       }
-    })();
-    return () => controller.abort();
+    }
+    function recheck() { if (!document.hidden) void load(); }
+    function signedOut(event: StorageEvent) {
+      if (event.key !== reviewPreferenceKey || event.newValue !== null) return;
+      controller?.abort();
+      setEnabled(false);
+      setPins([]);
+      setPositions([]);
+      setDraft(null);
+      setDraftText('');
+      setPlacing(false);
+    }
+    void load();
+    window.addEventListener('focus', recheck);
+    window.addEventListener('storage', signedOut);
+    document.addEventListener('visibilitychange', recheck);
+    return () => {
+      controller?.abort();
+      window.removeEventListener('focus', recheck);
+      window.removeEventListener('storage', signedOut);
+      document.removeEventListener('visibilitychange', recheck);
+    };
   }, [enabled, path]);
 
   useEffect(() => {
@@ -131,6 +175,7 @@ export function ReviewLayer() {
       const anchor = (event.target.closest<HTMLElement>('[data-review-anchor]')?.dataset.reviewAnchor ?? 'page');
       const rect = bounds(anchor);
       setDraft({ anchor, x: clamp((event.clientX - rect.left) / Math.max(1, rect.width)), y: clamp((event.clientY - rect.top) / Math.max(1, rect.height)) });
+      setDraftText('');
       setPlacing(false);
       setShowPanel(true);
     }
@@ -145,20 +190,49 @@ export function ReviewLayer() {
     };
   }, [placing]);
 
-  useEffect(() => { if (draft) noteBox.current?.focus(); }, [draft]);
+  useEffect(() => {
+    if (!showPanel || status !== 'ready') return;
+    if (draft) noteBox.current?.focus();
+    else panelHeading.current?.focus();
+  }, [draft, showPanel, status]);
 
   function stop() {
-    try { localStorage.removeItem(storageKey); } catch { /* The current view is still closed. */ }
+    try { localStorage.removeItem(reviewPreferenceKey); } catch { /* The current view is still closed. */ }
     setEnabled(false);
     setPlacing(false);
     setDraft(null);
+    setDraftText('');
     setPins([]);
+    setPositions([]);
+  }
+
+  function closePanel() {
+    setShowPanel(false);
+    requestAnimationFrame(() => commentsButton.current?.focus());
   }
 
   function choose(pin: ReviewPin) {
     setSelected(pin.id);
     setShowPanel(true);
-    findAnchor(pin.anchor)?.scrollIntoView({ block: 'center' });
+    scrollToPin(pin);
+  }
+
+  async function loadEarlier() {
+    if (nextOffset === null || busy) return;
+    setBusy(true);
+    try {
+      const query = new URLSearchParams({ path, offset: String(nextOffset) });
+      const response = await fetch(`/api/review?${query}`, { cache: 'no-store' });
+      const result = await response.json();
+      if (response.status === 401 || response.status === 403) {
+        stop();
+        return;
+      }
+      if (!response.ok) throw new Error(result.message);
+      setPins((items) => [...items, ...(result.pins as ReviewPin[]).filter((pin) => !items.some(({ id }) => id === pin.id))]);
+      setNextOffset(result.nextOffset ?? null);
+    } catch { setMessage('Could not load older comments.'); }
+    finally { setBusy(false); }
   }
 
   async function changePin(method: 'POST' | 'PATCH', note: object) {
@@ -168,6 +242,7 @@ export function ReviewLayer() {
     try {
       const response = await fetch('/api/review', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(note) });
       const result = await response.json();
+      if (response.status === 401 || response.status === 403) { stop(); return null; }
       if (!response.ok) throw new Error(result.message ?? 'Could not save this change.');
       return result.pin as ReviewPin;
     } catch (error) {
@@ -182,8 +257,9 @@ export function ReviewLayer() {
     const body = new FormData(event.currentTarget).get('comment');
     const pin = await changePin('POST', { ...draft, body, path });
     if (pin) {
-      setPins((list) => [...list, pin]);
+      setPins((list) => [pin, ...list]);
       setDraft(null);
+      setDraftText('');
       setSelected(pin.id);
       setMessage('Comment pinned.');
     }
@@ -206,19 +282,19 @@ export function ReviewLayer() {
         <button className="review-pin" type="button" key={id} style={{ left, top }} aria-label={`Open comment ${index}`}
           onClick={() => { setSelected(id); setShowPanel(true); }}>{index}</button>
       ))}
-      {status === 'ready' && showPanel && <aside className="review-panel gr-card gr-stack" aria-label="Comments on this page">
-        <div className="review-heading gr-row"><h2>Page comments</h2><button className="review-link" type="button" onClick={() => setShowPanel(false)}>Close</button></div>
+      {status === 'ready' && showPanel && <aside className="review-panel gr-card gr-stack" aria-label="Comments on this page" onKeyDown={(event) => { if (event.key === 'Escape') closePanel(); }}>
+        <div className="review-heading gr-row"><h2 ref={panelHeading} tabIndex={-1}>Page comments</h2><button className="review-link" type="button" onClick={closePanel}>Close</button></div>
         {!draft && <div className="gr-field"><label htmlFor="review-target">Choose a section to annotate</label>
           <select id="review-target" value={section} onChange={(event) => setSection(event.target.value)}>{targets.map(({ id, label }) => <option value={id} key={id}>{label}</option>)}</select>
-          <button type="button" className="gr-button gr-button--secondary" onClick={() => { setPlacing(false); setDraft({ anchor: section, x: 0.5, y: 0.3 }); }}>Add comment to section</button>
+          <button type="button" ref={sectionButton} className="gr-button gr-button--secondary" onClick={() => { setPlacing(false); setDraft({ anchor: section, x: 0.5, y: 0.3 }); }}>Add comment to section</button>
         </div>}
         {draft && <form className="gr-stack" onSubmit={saveNote}>
-          <div className="gr-field"><label htmlFor="review-note">Comment · {targets.find(({ id }) => id === draft.anchor)?.label ?? 'Page'}</label><textarea id="review-note" ref={noteBox} name="comment" maxLength={1600} required rows={4} /></div>
-          <div className="gr-row"><button className="gr-button" type="submit" disabled={busy}>Pin comment</button><button className="review-link" type="button" disabled={busy} onClick={() => setDraft(null)}>Cancel</button></div>
+          <div className="gr-field"><label htmlFor="review-note">Comment · {targets.find(({ id }) => id === draft.anchor)?.label ?? 'Page'}</label><textarea id="review-note" ref={noteBox} name="comment" maxLength={1600} required rows={4} value={draftText} onChange={(event) => setDraftText(event.target.value)} /></div>
+          <div className="gr-row"><button className="gr-button" type="submit" disabled={busy}>Pin comment</button><button className="review-link" type="button" disabled={busy} onClick={() => { setDraft(null); setDraftText(''); requestAnimationFrame(() => sectionButton.current?.focus()); }}>Cancel</button></div>
         </form>}
         <p className="gr-meta" role="status">{message}</p>
         <label className="gr-row gr-meta"><input type="checkbox" checked={showResolved} onChange={(event) => setShowResolved(event.target.checked)} /> Show resolved</label>
-        {!open && !showResolved && <p className="gr-meta">No open comments on this page.</p>}
+        {!open && !showResolved && <p className="gr-meta">{nextOffset === null ? 'No open comments on this page.' : 'No open comments in this set.'}</p>}
         <ol className="review-list">
           {pins.map((pin, index) => (pin.resolved_at && !showResolved ? null : <li key={pin.id} className={selected === pin.id ? 'review-selected' : undefined}>
             <button className="review-link" type="button" onClick={() => choose(pin)}>Comment {index + 1} · {pin.anchor}</button>
@@ -226,11 +302,12 @@ export function ReviewLayer() {
             <button className="review-link gr-meta" type="button" disabled={busy} onClick={() => void resolve(pin)}>{pin.resolved_at ? 'Reopen' : 'Resolve'}</button>
           </li>))}
         </ol>
+        {nextOffset !== null && <button className="gr-button gr-button--secondary" type="button" disabled={busy} onClick={() => void loadEarlier()}>Load older comments</button>}
       </aside>}
       <div className="review-toolbar gr-row" aria-label="Site review">
         {status === 'ready' && <>
-          <button className="gr-button" type="button" aria-pressed={placing} onClick={() => { setPlacing((value) => !value); setShowPanel(false); setDraft(null); }}>{placing ? 'Cancel pin' : 'Add pin'}</button>
-          <button className="review-link" type="button" aria-expanded={showPanel} onClick={() => { setShowPanel((value) => !value); setPlacing(false); }}>Comments ({open})</button>
+          <button className="gr-button" type="button" aria-pressed={placing} onClick={() => { setPlacing((value) => !value); setShowPanel(false); setDraft(null); setDraftText(''); }}>{placing ? 'Cancel pin' : 'Add pin'}</button>
+          <button className="review-link" ref={commentsButton} type="button" aria-expanded={showPanel} onClick={() => { if (showPanel) closePanel(); else setShowPanel(true); setPlacing(false); }}>{nextOffset === null ? `Comments (${open})` : 'Comments'}</button>
           <a className="review-link" href="/admin">All pages</a>
         </>}
         {status === 'loading' && <p className="gr-meta" role="status">Checking review access…</p>}

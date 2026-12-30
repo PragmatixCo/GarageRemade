@@ -7,7 +7,7 @@ import { currentCampaign } from './campaign';
 type Props = { selected: string; canSubmit: boolean; initialNotice: string };
 
 export function ConsultationForm({ selected, canSubmit, initialNotice }: Props) {
-  const requestId = useRef<string | null>(null);
+  const request = useRef<{ id: string; input: string } | null>(null);
   const saving = useRef(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState(initialNotice);
@@ -26,9 +26,10 @@ export function ConsultationForm({ selected, canSubmit, initialNotice }: Props) 
       setMessage('Send the draft from your email app, or call us if it doesn’t open.');
       return;
     }
-    requestId.current ??= crypto.randomUUID();
-    inputs.set('id', requestId.current);
     for (const [key, value] of Object.entries(currentCampaign())) inputs.set(key, value);
+    const input = inputs.toString();
+    if (request.current?.input !== input) request.current = { id: crypto.randomUUID(), input };
+    inputs.set('id', request.current.id);
     saving.current = true;
     setPending(true);
     setMessage('');
@@ -37,7 +38,7 @@ export function ConsultationForm({ selected, canSubmit, initialNotice }: Props) 
       const result = await response.json();
       if (!response.ok) {
         // A rejection with a known response can be corrected and sent as a fresh request.
-        if ([400, 403, 413, 415, 429].includes(response.status)) requestId.current = null;
+        if ([400, 403, 409, 413, 415, 429].includes(response.status)) request.current = null;
         setMessage(result.message ?? 'Please try again, email us or call us.');
         return;
       }

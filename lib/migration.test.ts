@@ -22,6 +22,7 @@ before(async () => {
     grant usage on schema auth to authenticated;
   `);
   await db.exec(await readFile(new URL('../supabase/migrations/20261230015333_garageremade_launch_site.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261230021206_garageremade_consultation_retries.sql', import.meta.url), 'utf8'));
   for (const [id, email, verified] of [[reviewer, 'reviewer@example.com', true], [outsider, 'outsider@example.com', true], [unverified, 'unverified@example.com', false]] as const) {
     await db.query('insert into auth.users values ($1, $2, now())', [id, email]);
     await db.query("insert into auth.identities values ($1, 'google', $2::jsonb)", [id, JSON.stringify({ email, email_verified: verified })]);
@@ -56,8 +57,8 @@ test('only the allowlisted, verified Google reviewer can create, read and resolv
   await db.exec('reset role');
 });
 
-test('consultations are server-only, idempotent and limited per reply email', async () => {
-  const lead = { id: '728b9617-5011-4fc8-8ee8-cc697a00c356', name: 'Alex', email: 'alex@example.com', municipality: 'Toronto', service: 'not-sure', details: 'Space to park.' };
+test('consultations are server-only, idempotent and limited per request source', async () => {
+  const lead = { id: '728b9617-5011-4fc8-8ee8-cc697a00c356', name: 'Alex', email: 'alex@example.com', municipality: 'Toronto', service: 'not-sure', details: 'Space to park.', rate_scope: 'a'.repeat(64) };
   const submit = (data: typeof lead) => db.query<{ result: string }>('select public.garageremade_submit_consultation($1::jsonb) as result', [JSON.stringify(data)]);
   await db.exec('set role anon');
   await rejects(submit(lead), /permission denied/i);
@@ -67,10 +68,12 @@ test('consultations are server-only, idempotent and limited per reply email', as
   await db.exec('set role service_role');
   equal((await submit(lead)).rows[0].result, 'inserted');
   equal((await submit(lead)).rows[0].result, 'duplicate');
-  for (const suffix of ['357', '358', '359', '360']) {
+  equal((await submit({ ...lead, details: 'Updated scope.' })).rows[0].result, 'conflict');
+  for (const suffix of ['357', '358', '359', '360', '361', '362', '363', '364']) {
     const result = await submit({ ...lead, id: `728b9617-5011-4fc8-8ee8-cc697a00c${suffix}` });
-    equal(result.rows[0].result, suffix === '360' ? 'limited' : 'inserted');
+    equal(result.rows[0].result, suffix === '364' ? 'limited' : 'inserted');
   }
-  equal((await db.query('select id from public.garageremade_consultations')).rows.length, 4);
+  equal((await submit({ ...lead, id: '728b9617-5011-4fc8-8ee8-cc697a00c364', rate_scope: 'b'.repeat(64) })).rows[0].result, 'inserted');
+  equal((await db.query('select id from public.garageremade_consultations')).rows.length, 9);
   await db.exec('reset role');
 });

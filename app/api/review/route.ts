@@ -1,6 +1,6 @@
 import { privateJson, sameOrigin, smallBody } from '@/lib/http';
 import { isUuid, validPin, validReviewPath } from '@/lib/inputs';
-import { pinFields } from '@/lib/review-types';
+import { pinFields, reviewOffset, reviewPageSize } from '@/lib/review-types';
 import { reviewAccess } from '@/lib/supabase-server';
 
 type DeniedAccess = Exclude<Awaited<ReturnType<typeof reviewAccess>>['level'], 'reviewer'>;
@@ -22,10 +22,21 @@ async function readJson(request: Request) {
 export async function GET(request: Request) {
   const access = await reviewAccess(true);
   if (access.level !== 'reviewer') return refuse(access.level);
-  const path = new URL(request.url).searchParams.get('path');
+  const parameters = new URL(request.url).searchParams;
+  const path = parameters.get('path');
   if (!validReviewPath(path)) return privateJson({ message: 'Choose a public page to review.' }, 400);
-  const { data, error } = await access.client.from('garageremade_review_pins').select(pinFields).eq('path', path).order('created_at').limit(200);
-  return error ? privateJson({ message: 'Could not load comments.' }, 503) : privateJson({ pins: data });
+  const offset = reviewOffset(parameters.get('offset'));
+  const selected = parameters.get('pin');
+  const { data, error } = await access.client.from('garageremade_review_pins').select(pinFields).eq('path', path)
+    .order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + reviewPageSize);
+  if (error || !data) return privateJson({ message: 'Could not load comments.' }, 503);
+  const pins = data.slice(0, reviewPageSize);
+  if (isUuid(selected) && !pins.some(({ id }) => id === selected)) {
+    const linked = await access.client.from('garageremade_review_pins').select(pinFields).eq('path', path).eq('id', selected).maybeSingle();
+    if (linked.error) return privateJson({ message: 'Could not load the linked comment.' }, 503);
+    if (linked.data) pins.push(linked.data);
+  }
+  return privateJson({ pins, nextOffset: data.length > reviewPageSize ? offset + reviewPageSize : null });
 }
 
 export async function POST(request: Request) {

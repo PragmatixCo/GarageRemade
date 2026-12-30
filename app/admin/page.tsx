@@ -1,28 +1,36 @@
 import type { Metadata } from 'next';
 import { PageIntro, SiteHeader } from '@/components/marketing';
+import { ReviewSignOut } from '@/components/review-sign-out';
 import { validReviewPath } from '@/lib/inputs';
-import { pinFields, type ReviewPin } from '@/lib/review-types';
+import { pinFields, reviewOffset, reviewPageSize, type ReviewPin } from '@/lib/review-types';
 import { reviewAccess } from '@/lib/supabase-server';
 
 export const metadata: Metadata = { title: 'Private site review', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
-  const { notice } = await searchParams;
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ notice?: string; offset?: string }> }) {
+  const parameters = await searchParams;
+  const notice = parameters.notice;
+  const offset = reviewOffset(parameters.offset);
   const access = await reviewAccess();
   let pins: ReviewPin[] = [];
   let unavailable = false;
+  let hasNext = false;
   if (access.level === 'reviewer') {
-    const { data, error } = await access.client.from('garageremade_review_pins').select(pinFields).order('created_at', { ascending: false }).limit(200);
-    pins = data ?? [];
+    const { data, error } = await access.client.from('garageremade_review_pins').select(pinFields)
+      .order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + reviewPageSize);
+    pins = data?.slice(0, reviewPageSize) ?? [];
+    hasNext = (data?.length ?? 0) > reviewPageSize;
     unavailable = Boolean(error);
   }
   return (
     <>
       <SiteHeader />
+      {notice === 'signed-out' && <ReviewSignOut />}
       <main id="main" tabIndex={-1}>
         <PageIntro title="Private site review" summary="Pin comments to the website and review the notes you want addressed." />
         <section className="gr-section"><div className="gr-wrap gr-stack">
+          {notice === 'signout-error' && <p role="alert">Sign-out could not be confirmed. Please try again.</p>}
           {access.level === 'unconfigured' && <p>Site review is unavailable until the GarageRemade Supabase project is connected.</p>}
           {access.level === 'unavailable' && <p>The review service is temporarily unavailable. Try again after the database setup is complete.</p>}
           {access.level === 'denied' && <p>This Google account doesn’t have access to GarageRemade site review.</p>}
@@ -46,6 +54,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <a href={`${pin.path}?review=on&pin=${encodeURIComponent(pin.id)}`}>Open comment on page</a>
               </li>)}
             </ul>}
+            {(offset > 0 || hasNext) && <nav className="gr-row" aria-label="Comment pages">
+              {offset > 0 && <a href={`/admin?offset=${offset - reviewPageSize}`}>Newer comments</a>}
+              {hasNext && <a href={`/admin?offset=${offset + reviewPageSize}`}>Older comments</a>}
+            </nav>}
           </>}
           {(access.level === 'denied' || access.level === 'unavailable') && <form method="post" action="/auth/sign-out"><button className="gr-button gr-button--secondary" type="submit">Sign out</button></form>}
           <a href="/">Back to GarageRemade</a>

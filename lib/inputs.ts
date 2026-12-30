@@ -1,6 +1,8 @@
 import { publicPages, services } from './content.ts';
 
 export const campaignKeys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as const;
+// Form encoding can expand a three-byte Unicode character to nine bytes.
+export const consultationMaxBytes = 24_000;
 export const reviewPaths = [...publicPages, ...services.map(({ slug }) => `/services/${slug}`), '/design-review', '/design-review/foundations'];
 
 export function validReviewPath(path: unknown): path is string {
