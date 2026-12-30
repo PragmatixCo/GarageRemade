@@ -1,6 +1,3 @@
 {
-  "git": {
-    "deploymentEnabled": false
-  },
   "crons": [{ "path": "/api/cron/consultation-notifications", "schedule": "0 13 * * *" }]
 }
