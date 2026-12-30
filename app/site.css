@@ -1,0 +1,79 @@
+/* The shared tokens and interaction styles come from the Stage 1 design system. */
+html { scroll-padding-block-start: 4.625rem; }
+body { min-block-size: 100vh; }
+.gr-skip:focus { position: fixed; }
+.site-header .brand { flex-shrink: 0; }
+.site-header-inner { gap: clamp(.5rem, 1.8vw, 1.5rem); }
+
+.page-intro, .split-intro { padding-block: clamp(3.25rem, 7vw, 6rem); }
+.page-intro h1, .split-intro h1 { font-size: clamp(2.35rem, 2rem + 3.3vw, 5rem); line-height: 1.02; letter-spacing: -.06em; }
+.page-intro h1::before, .split-copy h1::before { content: ""; display: block; inline-size: 2.75rem; block-size: 3px; margin-block-end: var(--gr-space-4); background: var(--gr-action); }
+.page-intro p, .split-copy > p { max-inline-size: 40rem; }
+.split-grid, .detail-grid, .consultation-band { display: grid; gap: clamp(1.5rem, 4vw, 4rem); }
+.split-grid { align-items: center; }
+.split-grid img { inline-size: 100%; border-radius: var(--gr-radius); aspect-ratio: 3 / 2; object-fit: cover; }
+.split-grid figcaption { margin-block-start: var(--gr-space-2); }
+.section-action { margin-block-start: var(--gr-space-6); }
+.detail-list { padding-inline-start: var(--gr-space-6); margin: 0; display: grid; gap: var(--gr-space-3); }
+.detail-list li::marker { color: var(--gr-action); }
+.concept-grid { gap: var(--gr-space-6); }
+.concept-card { border: 1px solid var(--gr-line); border-radius: var(--gr-radius); overflow: clip; margin: 0; }
+.concept-card img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.concept-card figcaption { padding: var(--gr-space-4); }
+.question-list details { border-block-end: 1px solid var(--gr-line); padding-block: var(--gr-space-2) var(--gr-space-3); }
+.question-list summary { cursor: pointer; font-weight: 700; min-block-size: var(--gr-target); padding-block: var(--gr-space-2); }
+.question-list p { padding-block-end: var(--gr-space-2); }
+.consultation-band { align-items: center; }
+.consultation-band > a { justify-self: start; }
+.contact-options { justify-items: start; }
+.contact-options > a { font-weight: 700; }
+.contact-options address, .footer-links address { font-style: normal; }
+.contact-form .contact-fields { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.contact-fields legend { margin-block-end: var(--gr-space-3); font-size: var(--gr-type-subheading); font-weight: 700; color: var(--gr-heading); }
+.contact-row { display: grid; gap: var(--gr-space-4); }
+.form-feedback:empty { position: absolute; }
+.form-feedback { font-weight: 700; }
+
+.marketing-footer { padding-block: var(--gr-space-12); }
+.footer-grid { display: grid; gap: var(--gr-space-8); }
+.footer-brand { font-size: var(--gr-type-subheading); font-weight: 700; }
+.footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: var(--gr-space-2); }
+.footer-links a { display: inline-flex; align-items: center; min-block-size: var(--gr-target); }
+
+.admin-comments, .review-list { display: grid; gap: .75rem; padding-inline-start: 0; margin: 0; list-style: none; }
+.admin-comments { max-width: 50rem; }
+.specimen-navigation { padding-block: var(--gr-space-3); }
+.admin-comments li, .review-list li { white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-ui { font-size: 1rem; }
+.review-toolbar, .review-panel {
+  position: fixed;
+  z-index: 30;
+  inset-inline-end: 1rem;
+  max-inline-size: calc(100vw - 2rem);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 24%);
+}
+.review-toolbar { inset-block-end: 1rem; padding: .4rem .65rem; gap: .35rem; background: var(--gr-canvas); border: 1px solid var(--gr-control-border); border-radius: var(--gr-radius); }
+.review-toolbar .gr-button { padding: .55rem .75rem; }
+.review-panel { inset-block-end: 5.5rem; inline-size: 24rem; max-block-size: min(74dvh, calc(100dvh - 6rem)); overflow-y: auto; overscroll-behavior: contain; padding: 1rem; }
+.review-panel .review-heading { justify-content: space-between; }
+.review-panel h2 { font-size: 1.25rem; }
+.review-link { font: inherit; text-decoration: underline; min-block-size: 2.75rem; padding: .3rem .5rem; color: var(--gr-text); background: transparent; border: 0; cursor: pointer; }
+.review-toolbar .review-link { display: inline-flex; align-items: center; }
+.review-pin { position: fixed; z-index: 29; transform: translate(-50%,-50%); inline-size: 2.75rem; block-size: 2.75rem; border: 2px solid #000; border-radius: 50%; background: var(--gr-action); color: var(--gr-action-text); font: 700 .875rem var(--gr-font); box-shadow: 0 0 0 2px #fff; cursor: pointer; }
+.review-list li { border-block-start: 1px solid var(--gr-line); padding-inline: .5rem; }
+.review-list li .review-link { padding-inline: 0; }
+.review-selected { background: var(--gr-surface); }
+.review-hint { flex-basis: 100%; }
+.review-placing :is(header, main, footer, header *, main *, footer *) { cursor: crosshair !important; }
+
+@media (min-width: 48rem) {
+  .split-grid { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); }
+  .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .consultation-band { grid-template-columns: minmax(0,1fr) auto; }
+  .contact-row { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .footer-grid { grid-template-columns: 1.3fr 1fr 1fr; }
+}
+@media (min-width: 53rem) and (max-width: 60rem) {
+  .site-header .desktop-nav, .site-header .header-action { display: none; }
+  .site-header .mobile-menu { display: block; }
+}

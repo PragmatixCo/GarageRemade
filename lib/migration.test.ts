@@ -1,0 +1,86 @@
+import { after, before, test } from 'node:test';
+import { equal, rejects } from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { PGlite } from '@electric-sql/pglite';
+
+const db = new PGlite();
+const reviewer = '728b9617-5011-4fc8-8ee8-cc697a00c346';
+const outsider = '728b9617-5011-4fc8-8ee8-cc697a00c347';
+const unverified = '728b9617-5011-4fc8-8ee8-cc697a00c348';
+
+before(async () => {
+  // Supabase supplies these roles, auth tables and the current JWT subject in a deployed project.
+  await db.exec(`
+    create role anon;
+    create role authenticated;
+    create role service_role bypassrls;
+    create schema auth;
+    create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz);
+    create table auth.identities (user_id uuid, provider text, identity_data jsonb);
+    create function auth.uid() returns uuid language sql stable
+      as $$ select nullif(pg_catalog.current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    grant usage on schema auth to authenticated;
+  `);
+  await db.exec(await readFile(new URL('../supabase/migrations/20261230015333_garageremade_launch_site.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261230021206_garageremade_consultation_retries.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261230152528_garageremade_consultation_intake_only.sql', import.meta.url), 'utf8'));
+  for (const [id, email, verified] of [[reviewer, 'reviewer@example.com', true], [outsider, 'outsider@example.com', true], [unverified, 'unverified@example.com', false]] as const) {
+    await db.query('insert into auth.users values ($1, $2, now())', [id, email]);
+    await db.query("insert into auth.identities values ($1, 'google', $2::jsonb)", [id, JSON.stringify({ email, email_verified: verified })]);
+  }
+  await db.exec("insert into garageremade_private.review_admins values ('reviewer@example.com'), ('unverified@example.com')");
+});
+after(() => db.close());
+
+async function user(id: string) {
+  await db.exec('set role authenticated');
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [id]);
+}
+
+test('only the allowlisted, verified Google reviewer can create, read and resolve a pin', async () => {
+  await user(reviewer);
+  const column = await db.query<{ id: string }>("insert into public.garageremade_review_pins (path, anchor, x, y, body) values ('/', 'hero', .5, .25, 'Adjust the headline') returning id");
+  const id = column.rows[0].id;
+  equal((await db.query('select id, body from public.garageremade_review_pins')).rows.length, 1);
+  equal((await db.query('update public.garageremade_review_pins set resolved_at = now() where id = $1 returning id', [id])).rows.length, 1);
+  await rejects(db.query("update public.garageremade_review_pins set body = 'changed' where id = $1", [id]), /permission denied/i);
+  await rejects(db.query('select author_id from public.garageremade_review_pins'), /permission denied/i);
+
+  for (const id of [outsider, unverified]) {
+    await user(id);
+    equal((await db.query('select id, body from public.garageremade_review_pins')).rows.length, 0);
+    await rejects(db.exec("insert into public.garageremade_review_pins (path, anchor, x, y, body) values ('/', 'hero', 0, 0, 'Not authorized')"), /row-level security/i);
+  }
+
+  await db.exec('set role anon');
+  await rejects(db.query('select id from public.garageremade_review_pins'), /permission denied/i);
+  await rejects(db.query('select public.garageremade_can_review()'), /permission denied/i);
+  await db.exec('reset role');
+});
+
+test('consultations are server-only, idempotent and limited per request source', async () => {
+  const lead = { id: '728b9617-5011-4fc8-8ee8-cc697a00c356', name: 'Alex', email: 'alex@example.com', municipality: 'Toronto', service: 'not-sure', details: 'Space to park.', rate_scope: 'a'.repeat(64) };
+  const submit = (data: typeof lead & { previous_rate_scope?: string }) => db.query<{ result: string }>('select public.garageremade_submit_consultation($1::jsonb) as result', [JSON.stringify(data)]);
+  await db.exec('set role anon');
+  await rejects(submit(lead), /permission denied/i);
+  await user(reviewer);
+  await rejects(db.query('select id from public.garageremade_consultations'), /permission denied/i);
+  await rejects(submit(lead), /permission denied/i);
+  await db.exec('set role service_role');
+  equal((await submit(lead)).rows[0].result, 'inserted');
+  equal((await submit(lead)).rows[0].result, 'duplicate');
+  equal((await submit({ ...lead, details: 'Updated scope.' })).rows[0].result, 'conflict');
+  for (const suffix of ['357', '358', '359', '360', '361', '362', '363', '364']) {
+    const result = await submit({ ...lead, id: `728b9617-5011-4fc8-8ee8-cc697a00c${suffix}` });
+    equal(result.rows[0].result, suffix === '364' ? 'limited' : 'inserted');
+  }
+  const nextDay = { ...lead, id: '728b9617-5011-4fc8-8ee8-cc697a00c364', rate_scope: 'b'.repeat(64) };
+  equal((await submit({ ...nextDay, previous_rate_scope: lead.rate_scope })).rows[0].result, 'limited');
+  await db.exec('reset role');
+  await db.exec("update public.garageremade_consultations set created_at = now() - interval '61 minutes'");
+  await db.exec('set role service_role');
+  equal((await submit({ ...nextDay, previous_rate_scope: lead.rate_scope })).rows[0].result, 'inserted');
+  equal((await db.query<{ notification_status: string }>('select notification_status from public.garageremade_consultations where id = $1', [nextDay.id])).rows[0].notification_status, 'unconfigured');
+  equal((await db.query('select id from public.garageremade_consultations')).rows.length, 9);
+  await db.exec('reset role');
+});
