@@ -15,7 +15,7 @@ main :is(section, a, button, input, textarea)[id] { scroll-margin-block-start: 6
   gap: var(--gr-space-4);
   min-block-size: 4.5rem;
 }
-.brand { display: block; inline-size: 11.25rem; }
+.brand { display: block; flex: 0 0 11.25rem; inline-size: 11.25rem; }
 .desktop-nav, .header-action { display: none; }
 .desktop-nav a, .mobile-menu summary, .mobile-menu nav a {
   display: inline-flex;
@@ -46,6 +46,9 @@ main :is(section, a, button, input, textarea)[id] { scroll-margin-block-start: 6
   inset-inline: 0;
   inset-block-start: 100%;
   display: grid;
+  max-block-size: calc(100dvh - 4.5rem - 1px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--gr-space-2) var(--gr-gutter) var(--gr-space-4);
   background: var(--gr-canvas);
   border-block-end: 1px solid var(--gr-line);
@@ -162,7 +165,7 @@ main :is(section, a, button, input, textarea)[id] { scroll-margin-block-start: 6
   background: #242a26;
 }
 .garage-stage > :is(canvas, img) { inline-size: 100%; block-size: 100%; display: block; object-fit: cover; }
-.garage-stage canvas { cursor: grab; touch-action: pan-y; }
+.garage-stage canvas { cursor: grab; touch-action: pan-y pinch-zoom; }
 .garage-stage canvas:active { cursor: grabbing; }
 .garage-caption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gr-space-3); margin-block-start: var(--gr-space-3); }
 .garage-option { min-inline-size: var(--gr-target); }
@@ -186,12 +189,10 @@ main :is(section, a, button, input, textarea)[id] { scroll-margin-block-start: 6
 .swatch--grey { background: var(--gr-light-grey); color: var(--gr-near-black); }
 .swatch--white { background: var(--gr-clean-white); color: var(--gr-near-black); }
 
-@media (min-width: 49rem) {
+@media (min-width: 53rem) {
   .desktop-nav { display: flex; gap: clamp(0.25rem, 2vw, 2rem); }
   .header-action { display: inline-flex; }
   .mobile-menu { display: none; }
-}
-@media (min-width: 53rem) {
   .garage-grid { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); }
   .consultation-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .process-list { grid-template-columns: repeat(4, minmax(0,1fr)); }

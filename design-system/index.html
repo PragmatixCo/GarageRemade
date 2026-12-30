@@ -99,10 +99,13 @@
         <figure class="garage-figure">
           <div class="garage-stage">
             <img id="garage-fallback" src="./assets/garage-concept.jpg" width="1536" height="1024" loading="lazy" alt="Sample garage with floor coating, cabinets and wall storage">
-            <canvas id="garage-canvas" width="960" height="600" aria-hidden="true" hidden></canvas>
+            <canvas id="garage-canvas" width="960" height="600" role="img" aria-label="Garage model with a clear parking bay, cabinets along the back and wall storage on the right" aria-describedby="garage-detail garage-view-state" hidden></canvas>
           </div>
           <figcaption class="garage-caption">
-            <p class="gr-meta">Illustrative garage layout</p>
+            <div class="gr-meta">
+              <p>Illustrative garage layout</p>
+              <p id="garage-view-state" role="status"></p>
+            </div>
             <div class="gr-row garage-controls" id="garage-controls" role="group" aria-label="Rotate garage view" hidden>
               <button class="garage-option" type="button" data-turn="-1" aria-label="Rotate left">←</button>
               <button class="garage-option" type="button" data-turn="0">Reset view</button>

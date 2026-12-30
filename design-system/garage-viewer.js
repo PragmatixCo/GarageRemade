@@ -6,6 +6,7 @@
   const options = document.querySelector("#garage-options");
   const controls = document.querySelector("#garage-controls");
   const detail = document.querySelector("#garage-detail");
+  const viewState = document.querySelector("#garage-view-state");
   const garageSection = document.querySelector("#garage");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const cameraPitch = 28 * Math.PI / 180;
@@ -15,7 +16,6 @@
   const layers = { walls: 0, slab: 1, finish: 2, slatwall: 3, fixtures: 4 };
   let angle = defaultAngle;
   let targetAngle = defaultAngle;
-  let selectedPart = "floor";
   let animation = 0;
   let drag = null;
 
@@ -84,7 +84,7 @@
     return boxes;
   }
 
-  let model = scene(selectedPart);
+  let model = scene("floor");
 
   function render() {
     const yaw = angle * Math.PI / 180;
@@ -171,13 +171,17 @@
 
   function selectPart(part) {
     if (!Object.hasOwn(features, part)) return;
-    selectedPart = part;
-    model = scene(selectedPart);
+    model = scene(part);
     options.querySelectorAll("button").forEach((button) => {
       button.setAttribute("aria-pressed", String(button.dataset.part === part));
     });
     detail.textContent = features[part];
     render();
+  }
+
+  function announceView() {
+    const description = `View: ${Math.abs(Math.round(targetAngle))}° left of centre.`;
+    if (viewState.textContent !== description) viewState.textContent = description;
   }
 
   options.addEventListener("click", (event) => selectPart(event.target.closest("button")?.dataset.part));
@@ -186,6 +190,7 @@
     if (!button) return;
     const step = Number(button.dataset.turn);
     rotate(step === 0 ? defaultAngle : targetAngle + step * 12);
+    announceView();
   });
 
   document.querySelectorAll("[data-garage-part]").forEach((link) => {
@@ -203,17 +208,22 @@
   canvas.addEventListener("pointermove", (event) => {
     if (drag?.id === event.pointerId) rotate(drag.angle + (event.clientX - drag.start) * 0.26, false);
   });
-  canvas.addEventListener("lostpointercapture", () => { drag = null; });
+  canvas.addEventListener("lostpointercapture", () => {
+    drag = null;
+    announceView();
+  });
   garageSection.addEventListener("keydown", (event) => {
     if (event.target !== garageSection || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
     event.preventDefault();
     rotate(targetAngle + (event.key === "ArrowLeft" ? -12 : 12));
+    announceView();
   });
   reducedMotion.addEventListener("change", ({ matches }) => {
     if (matches) rotate(targetAngle, false);
   });
 
   render();
+  announceView();
   document.querySelector("#garage-fallback").hidden = true;
   canvas.hidden = false;
   options.hidden = false;
