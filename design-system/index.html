@@ -4,67 +4,133 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Design system | GarageRemade</title>
+  <title>Garage renovations across the GTA | GarageRemade preview</title>
   <link rel="stylesheet" href="./components.css">
   <link rel="stylesheet" href="./preview.css">
   <script src="./preview.js" defer></script>
+  <script src="./garage-viewer.js" defer></script>
 </head>
 <body>
   <a class="gr-skip gr-button" href="#main">Skip to content</a>
-  <header class="site-header" id="top" tabindex="-1">
+  <header class="site-header">
     <div class="gr-wrap site-header-inner">
-      <a class="brand" href="#top"><img src="./assets/logo.svg" width="815" height="277" alt="GarageRemade"></a>
-      <nav class="gr-row" aria-label="Preview sections">
+      <a class="brand" href="#"><img src="./assets/logo.svg" width="815" height="277" alt="GarageRemade"></a>
+      <nav class="desktop-nav" aria-label="Main navigation">
         <a href="#services">Services</a>
+        <a href="#garage">Explore in 3D</a>
         <a href="#process">Our process</a>
-        <a href="#foundations">Design tokens</a>
-        <a class="gr-button" href="#consultation">Request a consultation</a>
       </nav>
+      <a class="gr-button header-action" href="#consultation">Request a consultation</a>
+      <details class="mobile-menu">
+        <summary>Menu</summary>
+        <nav aria-label="Main navigation">
+          <a href="#services">Services</a>
+          <a href="#garage">Explore in 3D</a>
+          <a href="#process">Our process</a>
+          <a href="#consultation">Request a consultation</a>
+        </nav>
+      </details>
     </div>
   </header>
   <main id="main" tabindex="-1">
-    <section class="gr-section hero" aria-labelledby="hero-title">
-      <div class="gr-wrap hero-grid">
+    <section class="hero gr-inverse" aria-labelledby="hero-title">
+      <div class="hero-media" aria-hidden="true">
+        <img src="./assets/garage-concept.jpg" width="1536" height="1024" alt="" fetchpriority="high">
+        <video id="hero-video" data-src="./assets/garage-reel.mp4" muted playsinline loop preload="none" tabindex="-1"></video>
+      </div>
+      <div class="gr-wrap hero-inner">
         <div class="hero-copy gr-stack">
-          <p class="hero-label gr-meta">Design system preview</p>
-          <h1 id="hero-title">Garage renovations across the GTA</h1>
-          <p>Make room to park, store your gear and use your garage more easily. One team coordinates the flooring, lighting and storage you choose.</p>
+          <p class="hero-location">Garage renovations across the GTA</p>
+          <h1 id="hero-title">Room to park.<br>Space to do more.</h1>
+          <p>Make better use of your garage with durable flooring, practical storage and a layout planned around your home.</p>
           <div class="gr-row">
             <a class="gr-button" href="#consultation">Request a consultation</a>
-            <a class="gr-button gr-button--secondary" href="#services">Explore services</a>
+            <a class="gr-button gr-button--outline" href="#services">Explore services <span aria-hidden="true">↓</span></a>
           </div>
         </div>
-        <figure class="hero-figure">
-          <img src="./assets/garage-concept.jpg" alt="Garage concept with floor coating, overhead lighting and wall storage" width="1536" height="1024" fetchpriority="high">
-          <figcaption class="gr-meta">Illustrative garage concept.</figcaption>
+        <div class="hero-film gr-row">
+          <p class="gr-meta">Illustrative garage concepts</p>
+          <button id="hero-toggle" class="film-button" type="button" hidden>
+            <span class="film-icon" aria-hidden="true">▶</span><span id="hero-toggle-text">Play video</span>
+          </button>
+          <p id="hero-status" class="gr-meta" role="status"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="gr-section" id="services" aria-labelledby="services-title" tabindex="-1">
+      <div class="gr-wrap">
+        <div class="section-intro gr-stack" data-reveal>
+          <h2 id="services-title">Build around what you need</h2>
+          <p>Improve a single part of the garage or plan the full space with one team.</p>
+        </div>
+        <div class="service-grid">
+          <a class="service-tile gr-inverse" href="#garage" data-garage-part="floor" data-reveal>
+            <img src="./assets/floor-concept.jpg" width="960" height="640" alt="" loading="lazy" decoding="async">
+            <div class="service-content"><h3>Garage flooring</h3><p>Make the parking bay easier to clean.</p></div>
+            <span class="service-arrow" aria-hidden="true">↗</span>
+          </a>
+          <a class="service-tile gr-inverse" href="#garage" data-garage-part="cabinetry" data-reveal>
+            <img src="./assets/cabinet-concept.jpg" width="960" height="640" alt="" loading="lazy" decoding="async">
+            <div class="service-content"><h3>Cabinetry</h3><p>Give tools and supplies a place of their own.</p></div>
+            <span class="service-arrow" aria-hidden="true">↗</span>
+          </a>
+          <a class="service-tile service-tile--wall gr-inverse" href="#garage" data-garage-part="wall" data-reveal>
+            <img src="./assets/garage-concept.jpg" width="1536" height="1024" alt="" loading="lazy" decoding="async">
+            <div class="service-content"><h3>Wall storage</h3><p>Get bikes and equipment off the floor.</p></div>
+            <span class="service-arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="gr-section gr-inverse garage-section" id="garage" aria-labelledby="garage-title" tabindex="-1">
+      <div class="gr-wrap garage-grid">
+        <div class="garage-copy gr-stack" data-reveal>
+          <h2 id="garage-title">Explore a garage in 3D</h2>
+          <p>See how a floor finish, fitted cabinetry and a storage wall work together in one layout.</p>
+          <div id="garage-options" class="gr-row garage-options" role="group" aria-label="Highlight a feature" hidden>
+            <button class="garage-option" type="button" data-part="floor" aria-pressed="true">Flooring</button>
+            <button class="garage-option" type="button" data-part="cabinetry" aria-pressed="false">Cabinetry</button>
+            <button class="garage-option" type="button" data-part="wall" aria-pressed="false">Wall storage</button>
+          </div>
+          <p id="garage-detail" class="garage-detail" role="status">A clear parking bay gives you room to park and unload.</p>
+        </div>
+        <figure class="garage-figure">
+          <div class="garage-stage">
+            <img id="garage-fallback" src="./assets/garage-concept.jpg" width="1536" height="1024" loading="lazy" alt="Sample garage with floor coating, cabinets and wall storage">
+            <canvas id="garage-canvas" width="960" height="600" aria-hidden="true" hidden></canvas>
+          </div>
+          <figcaption class="garage-caption">
+            <p class="gr-meta">Illustrative garage layout</p>
+            <div class="gr-row garage-controls" id="garage-controls" role="group" aria-label="Rotate garage view" hidden>
+              <button class="garage-option" type="button" data-turn="-1" aria-label="Rotate left">←</button>
+              <button class="garage-option" type="button" data-turn="0">Reset view</button>
+              <button class="garage-option" type="button" data-turn="1" aria-label="Rotate right">→</button>
+            </div>
+          </figcaption>
         </figure>
       </div>
     </section>
-    <section class="gr-section" id="services" aria-labelledby="services-title">
-      <div class="gr-wrap gr-stack">
-        <h2 id="services-title">What would make your garage easier to use?</h2>
-        <div class="gr-grid">
-          <article class="gr-card gr-stack"><h3>Flooring</h3><p>Choose a finished surface that is easier to keep clean.</p></article>
-          <article class="gr-card gr-stack"><h3>Cabinetry and storage</h3><p>Give tools and gear a home and keep the parking bay clear.</p></article>
-          <article class="gr-card gr-stack"><h3>Lighting and finishes</h3><p>Improve visibility where you park, work and find what you need.</p></article>
+
+    <section class="gr-section" id="process" aria-labelledby="process-title" tabindex="-1">
+      <div class="gr-wrap">
+        <div class="section-intro gr-stack" data-reveal>
+          <h2 id="process-title">From walkthrough to handover</h2>
         </div>
-      </div>
-    </section>
-    <section class="gr-section gr-section--muted" id="process" aria-labelledby="process-title">
-      <div class="gr-wrap gr-stack">
-        <h2 id="process-title">From walkthrough to handover</h2>
         <ol class="gr-grid process-list">
           <li><h3>Consultation</h3><p>Walk through the space and how you use it.</p></li>
-          <li><h3>Plan and quote</h3><p>Agree on the scope, selections and schedule.</p></li>
+          <li><h3>Plan and quote</h3><p>Agree on scope, selections and schedule.</p></li>
           <li><h3>Installation</h3><p>One team coordinates the agreed work.</p></li>
           <li><h3>Handover</h3><p>Review the finish and how to care for it.</p></li>
         </ol>
       </div>
     </section>
-    <section class="gr-section" id="consultation" aria-labelledby="consultation-title">
+
+    <section class="gr-section gr-section--muted" id="consultation" aria-labelledby="consultation-title" tabindex="-1">
       <div class="gr-wrap consultation-grid">
-        <div class="gr-stack">
-          <h2 id="consultation-title">Request a consultation</h2>
+        <div class="gr-stack" data-reveal>
+          <h2 id="consultation-title">Tell us about your garage</h2>
           <p>Show what you want to change and where the garage is located.</p>
           <p id="preview-note" class="gr-meta">Example form. Use sample details to preview the confirmation.</p>
         </div>
@@ -77,20 +143,14 @@
         </form>
       </div>
     </section>
-    <section class="gr-section gr-inverse" id="foundations" aria-labelledby="foundations-title">
-      <div class="gr-wrap gr-stack">
-        <h2 id="foundations-title">Design tokens</h2>
-        <p>Inter 700 for headings and actions. Inter 400 for body copy and labels outside forms.</p>
-        <ul class="swatches gr-grid" role="list">
-          <li class="swatch swatch--black"><strong>Near-black</strong><code>#000201</code></li>
-          <li class="swatch swatch--orange"><strong>Signal orange</strong><code>#FF671F</code></li>
-          <li class="swatch swatch--graphite"><strong>Graphite</strong><code>#383838</code></li>
-          <li class="swatch swatch--grey"><strong>Light grey</strong><code>#E6E6E6</code></li>
-          <li class="swatch swatch--white"><strong>Clean white</strong><code>#FAFAFA</code></li>
-        </ul>
-      </div>
-    </section>
   </main>
-  <footer class="site-footer"><div class="gr-wrap gr-row"><p>GarageRemade design system</p><a href="#top">Back to top</a></div></footer>
+
+  <footer class="site-footer">
+    <div class="gr-wrap gr-row">
+      <p>GarageRemade website preview</p>
+      <a href="./styles.html">Design system</a>
+      <a href="#">Back to top ↑</a>
+    </div>
+  </footer>
 </body>
 </html>
