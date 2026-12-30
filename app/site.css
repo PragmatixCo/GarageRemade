@@ -42,6 +42,7 @@ body { min-block-size: 100vh; }
 
 .admin-comments, .review-list { display: grid; gap: .75rem; padding-inline-start: 0; margin: 0; list-style: none; }
 .admin-comments { max-width: 50rem; }
+.specimen-navigation { padding-block: var(--gr-space-3); }
 .admin-comments li, .review-list li { white-space: pre-wrap; overflow-wrap: anywhere; }
 .review-ui { font-size: 1rem; }
 .review-toolbar, .review-panel {

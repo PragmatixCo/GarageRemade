@@ -1,7 +1,7 @@
 import { publicPages, services } from './content.ts';
 
 export const campaignKeys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as const;
-export const reviewPaths = [...publicPages, ...services.map(({ slug }) => `/services/${slug}`)];
+export const reviewPaths = [...publicPages, ...services.map(({ slug }) => `/services/${slug}`), '/design-review', '/design-review/foundations'];
 
 export function validReviewPath(path: unknown): path is string {
   return typeof path === 'string' && reviewPaths.includes(path);

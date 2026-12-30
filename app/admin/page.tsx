@@ -33,6 +33,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {access.level === 'reviewer' && <>
             <div className="gr-row admin-actions">
               <a className="gr-button" href="/?review=on">Turn on page comments</a>
+              <a className="gr-button gr-button--secondary" href="/design-review?review=on">Review the Stage 1 design</a>
               <form method="post" action="/auth/sign-out"><button className="gr-button gr-button--secondary" type="submit">Sign out</button></form>
             </div>
             <h2>Website comments</h2>

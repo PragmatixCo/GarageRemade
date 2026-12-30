@@ -24,6 +24,8 @@ test('only records the supported short campaign tags', () => {
 test('allows only canonical public pages and known service routes for pins', () => {
   equal(validReviewPath('/'), true);
   equal(validReviewPath('/services/garage-flooring'), true);
+  equal(validReviewPath('/design-review'), true);
+  equal(validReviewPath('/design-review/foundations'), true);
   for (const path of ['/admin', '/api/review', '//outside.com', '/consultation?email=a@example.com', '/services/garage-flooring/', '/services/fake']) {
     equal(validReviewPath(path), false, path);
   }
