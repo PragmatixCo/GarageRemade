@@ -1,10 +1,10 @@
 /*
 !/.vercelignore
-!/app/
-!/components/
-!/design-system/
-!/lib/
-!/scripts/
+!app
+!components
+!design-system
+!lib
+!scripts
 !/next.config.ts
 !/package.json
 !/pnpm-lock.yaml
@@ -13,7 +13,7 @@
 !/vercel.json
 
 /design-system/*
-!/design-system/assets/
+!design-system/assets
 !/design-system/components.css
 !/design-system/garage-viewer.js
 !/design-system/index.html
