@@ -1,9 +1,14 @@
 import { createHmac } from 'node:crypto';
 import { isIP } from 'node:net';
+import { after } from 'next/server';
 import { business } from '@/lib/content';
+import { processNotification } from '@/lib/consultation-notifications';
 import { privateJson, publicOrigin, sameOrigin, smallBody } from '@/lib/http';
 import { campaignKeys, consultationMaxBytes, validAppointment } from '@/lib/inputs';
+import { postmarkConfig } from '@/lib/postmark';
 import { consultationStore } from '@/lib/supabase-server';
+
+export const maxDuration = 30;
 
 function requestScopes(request: Request, key: string, email: string) {
   const forwarded = process.env.VERCEL === '1' ? request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim() : null;
@@ -61,9 +66,16 @@ export async function POST(request: Request) {
   const store = consultationStore();
   const key = process.env.SUPABASE_SECRET_KEY;
   if (!store || !key) return reply('Online submission is unavailable. Please email or call us.', 503, fields);
-  const { data, error } = await store.rpc('garageremade_submit_consultation', { enquiry: { ...lead, ...requestScopes(request, key, lead.email) } });
+  const notifications = postmarkConfig();
+  const { data, error } = await store.rpc('garageremade_submit_consultation', {
+    enquiry: { ...lead, ...requestScopes(request, key, lead.email), notify_staff: process.env.POSTMARK_NOTIFICATIONS_ENABLED === 'true' },
+  });
   if (error || !['inserted', 'duplicate', 'limited', 'conflict'].includes(data)) return reply('We couldn’t confirm receipt. Please try again or contact us directly.', 503, fields);
   if (data === 'conflict') return reply('Another request already used this reference. Please submit your updated details again.', 409);
   if (data === 'limited') return reply('Too many requests from this connection. Wait before trying again, or call or email us if you need help.', 429, fields);
+  if (notifications) after(async () => {
+    try { await processNotification(store, notifications, lead.id); }
+    catch { console.error('Could not process a queued consultation notification'); }
+  });
   return reply('Request received.', data === 'inserted' ? 201 : 200);
 }

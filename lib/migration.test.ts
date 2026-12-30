@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test';
 import { equal, rejects } from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 
 const db = new PGlite();
@@ -21,14 +21,48 @@ before(async () => {
       as $$ select nullif(pg_catalog.current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth to authenticated;
   `);
-  await db.exec(await readFile(new URL('../supabase/migrations/20261230015333_garageremade_launch_site.sql', import.meta.url), 'utf8'));
-  await db.exec(await readFile(new URL('../supabase/migrations/20261230021206_garageremade_consultation_retries.sql', import.meta.url), 'utf8'));
-  await db.exec(await readFile(new URL('../supabase/migrations/20261230152528_garageremade_consultation_intake_only.sql', import.meta.url), 'utf8'));
+  const migrations = new URL('../supabase/migrations/', import.meta.url);
+  for (const file of (await readdir(migrations)).filter((name) => name.endsWith('.sql')).sort()) {
+    await db.exec(await readFile(new URL(file, migrations), 'utf8'));
+  }
   for (const [id, email, verified] of [[reviewer, 'reviewer@example.com', true], [outsider, 'outsider@example.com', true], [unverified, 'unverified@example.com', false]] as const) {
     await db.query('insert into auth.users values ($1, $2, now())', [id, email]);
     await db.query("insert into auth.identities values ($1, 'google', $2::jsonb)", [id, JSON.stringify({ email, email_verified: verified })]);
   }
   await db.exec("insert into garageremade_private.review_admins values ('reviewer@example.com'), ('unverified@example.com')");
+});
+
+test('notification jobs are private, leased, scheduled for retry, and completed once', async () => {
+  const lead = { id: '728b9617-5011-4fc8-8ee8-cc697a00c370', name: 'Alex', email: 'alex@example.com', municipality: 'Toronto', service: 'not-sure', details: 'Room for a car.', rate_scope: 'c'.repeat(64), notify_staff: true };
+  const first = '728b9617-5011-4fc8-8ee8-cc697a00c371';
+  const second = '728b9617-5011-4fc8-8ee8-cc697a00c372';
+  const message = '728b9617-5011-4fc8-8ee8-cc697a00c373';
+  const claim = (token: string) => db.query<{ id: string; attempts: number }>('select id, attempts from public.garageremade_claim_notification($1, $2)', [token, lead.id]);
+  const finish = (token: string, messageId: string | null, failure: string | null) => db.query<{ completed: boolean }>('select public.garageremade_finish_notification($1, $2, $3, $4) as completed', [lead.id, token, messageId, failure]);
+  await user(reviewer);
+  await rejects(claim(first), /permission denied/i);
+  await rejects(finish(first, message, null), /permission denied/i);
+  await db.exec('set role service_role');
+  // A pre-launch pending row has no queue timestamp and must never trigger a backfill.
+  await db.query("insert into public.garageremade_consultations (id, name, email, municipality, service, details, notification_status) values ($1, 'Legacy', 'legacy@example.com', 'Toronto', 'not-sure', 'Old inquiry', 'pending')", ['728b9617-5011-4fc8-8ee8-cc697a00c369']);
+  equal((await db.query('select id from public.garageremade_claim_notification($1)', [first])).rows.length, 0);
+  const submit = () => db.query<{ result: string }>('select public.garageremade_submit_consultation($1::jsonb) as result', [JSON.stringify(lead)]);
+  equal((await submit()).rows[0].result, 'inserted');
+  equal((await submit()).rows[0].result, 'duplicate');
+  equal((await claim(first)).rows[0].attempts, 1);
+  equal((await claim(second)).rows.length, 0);
+  equal((await finish(second, message, null)).rows[0].completed, false);
+  equal((await finish(first, null, 'postmark_unavailable')).rows[0].completed, true);
+  equal((await claim(second)).rows.length, 0);
+  await db.query('update public.garageremade_consultations set notification_next_attempt_at = now() where id = $1', [lead.id]);
+  equal((await claim(second)).rows[0].attempts, 2);
+  equal((await finish(first, message, null)).rows[0].completed, false);
+  equal((await finish(second, message, null)).rows[0].completed, true);
+  equal((await claim(first)).rows.length, 0);
+  const saved = await db.query<{ notification_status: string; notification_message_id: string }>('select notification_status, notification_message_id from public.garageremade_consultations where id = $1', [lead.id]);
+  equal(saved.rows[0].notification_status, 'sent');
+  equal(saved.rows[0].notification_message_id, message);
+  await db.exec('reset role');
 });
 after(() => db.close());
 
@@ -81,6 +115,6 @@ test('consultations are server-only, idempotent and limited per request source',
   await db.exec('set role service_role');
   equal((await submit({ ...nextDay, previous_rate_scope: lead.rate_scope })).rows[0].result, 'inserted');
   equal((await db.query<{ notification_status: string }>('select notification_status from public.garageremade_consultations where id = $1', [nextDay.id])).rows[0].notification_status, 'unconfigured');
-  equal((await db.query('select id from public.garageremade_consultations')).rows.length, 9);
+  equal((await db.query('select id from public.garageremade_consultations where rate_scope in ($1, $2)', [lead.rate_scope, nextDay.rate_scope])).rows.length, 9);
   await db.exec('reset role');
 });

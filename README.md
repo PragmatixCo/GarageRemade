@@ -24,6 +24,8 @@ Only explicitly approved, authenticated reviewers can read or write pins. If a p
 
 ## Consultation intake
 
-When the database is configured, the server validates and stores each request before confirming receipt. The form includes a request ID so resubmitting the same request reuses the saved record. View incoming requests in the `garageremade_consultations` table in Supabase. New requests have `notification_status = 'unconfigured'`. Automatic staff notifications are deferred until the GarageRemade inbox is ready and a notification worker can retry delivery independently of the form.
+When the database is configured, the server validates and stores each request before confirming receipt. The form includes a request ID so resubmitting the same request reuses the saved record. View incoming requests in the `garageremade_consultations` table in Supabase.
+
+For the live project, apply the outbox migration before deploying. Set `POSTMARK_NOTIFICATIONS_ENABLED=true` with the live Postmark server token and the approved sender and staff inbox. Set a separate `CRON_SECRET` for the Vercel retry job. Keep these credentials server-side. Intake queues the staff notification with the request, then tries to send it after acknowledging receipt. The daily cron retries pending jobs, and the worker checks Postmark for an earlier send before resubmitting. `sent` records Postmark acceptance and its message ID. Postmark Activity shows the delivery result. Inspect `failed` entries and the last safe error code in Supabase. With notifications disabled, new requests store `unconfigured`. Pre-launch requests are excluded from the notification queue.
 
 Vercel Git deployments are paused by the repository config. Search indexing requires the explicit production indexing flag. Use placeholder imagery and synthetic enquiries while reviewing the site.
