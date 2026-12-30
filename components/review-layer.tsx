@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { isUuid, validReviewPath } from '@/lib/inputs';
-import { reviewPreferenceKey, type PinLocation, type ReviewPin } from '@/lib/review-types';
+import { reviewPreferenceKey, reviewSignOutKey, type PinLocation, type ReviewPin } from '@/lib/review-types';
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
@@ -117,7 +117,9 @@ export function ReviewLayer() {
     }
     function recheck() { if (!document.hidden) void load(); }
     function signedOut(event: StorageEvent) {
-      if (event.key !== reviewPreferenceKey || event.newValue !== null) return;
+      const disabled = event.key === reviewPreferenceKey && event.newValue === null;
+      const ended = event.key === reviewSignOutKey && event.newValue;
+      if (!disabled && !ended) return;
       controller?.abort();
       setEnabled(false);
       setPins([]);

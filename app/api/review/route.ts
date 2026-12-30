@@ -23,6 +23,7 @@ export async function GET(request: Request) {
   const access = await reviewAccess(true);
   if (access.level !== 'reviewer') return refuse(access.level);
   const parameters = new URL(request.url).searchParams;
+  if (parameters.get('access') === '1') return privateJson({ allowed: true });
   const path = parameters.get('path');
   if (!validReviewPath(path)) return privateJson({ message: 'Choose a public page to review.' }, 400);
   const offset = reviewOffset(parameters.get('offset'));

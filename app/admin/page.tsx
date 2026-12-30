@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { PageIntro, SiteHeader } from '@/components/marketing';
-import { ReviewSignOut } from '@/components/review-sign-out';
+import { AdminReviewGuard, ReviewSignOut } from '@/components/review-sign-out';
 import { validReviewPath } from '@/lib/inputs';
 import { pinFields, reviewOffset, reviewPageSize, type ReviewPin } from '@/lib/review-types';
 import { reviewAccess } from '@/lib/supabase-server';
@@ -38,7 +38,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             {notice === 'signin' && <p role="alert">Google sign-in could not be completed. Please try again.</p>}
             <form method="post" action="/auth/google"><button className="gr-button" type="submit">Continue with Google</button></form>
           </>}
-          {access.level === 'reviewer' && <>
+          {access.level === 'reviewer' && <AdminReviewGuard>
             <div className="gr-row admin-actions">
               <a className="gr-button" href="/?review=on">Turn on page comments</a>
               <a className="gr-button gr-button--secondary" href="/design-review?review=on">Review the Stage 1 design</a>
@@ -58,7 +58,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               {offset > 0 && <a href={`/admin?offset=${offset - reviewPageSize}`}>Newer comments</a>}
               {hasNext && <a href={`/admin?offset=${offset + reviewPageSize}`}>Older comments</a>}
             </nav>}
-          </>}
+          </AdminReviewGuard>}
           {(access.level === 'denied' || access.level === 'unavailable') && <form method="post" action="/auth/sign-out"><button className="gr-button gr-button--secondary" type="submit">Sign out</button></form>}
           <a href="/">Back to GarageRemade</a>
         </div></section>

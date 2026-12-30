@@ -7,9 +7,9 @@ import { consultationStore } from '@/lib/supabase-server';
 
 type Lead = NonNullable<ReturnType<typeof validAppointment>>;
 
-function requestScope(request: Request, key: string) {
+function requestScope(request: Request, key: string, email: string) {
   const forwarded = process.env.VERCEL === '1' ? request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim() : null;
-  const source = forwarded && isIP(forwarded) ? forwarded : 'unavailable';
+  const source = forwarded && isIP(forwarded) ? `address:${forwarded}` : `email:${email}`;
   const day = new Date().toISOString().slice(0, 10);
   return createHmac('sha256', key).update(`garageremade:consultation:v1:${day}:${source}`).digest('hex');
 }
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   const store = consultationStore();
   const key = process.env.SUPABASE_SECRET_KEY;
   if (!store || !key) return reply('Online submission is unavailable. Please email or call us.', 503);
-  const { data, error } = await store.rpc('garageremade_submit_consultation', { enquiry: { ...lead, rate_scope: requestScope(request, key) } });
+  const { data, error } = await store.rpc('garageremade_submit_consultation', { enquiry: { ...lead, rate_scope: requestScope(request, key, lead.email) } });
   if (error || !['inserted', 'duplicate', 'limited', 'conflict'].includes(data)) return reply('We couldn’t confirm receipt. Please try again or contact us directly.', 503);
   if (data === 'conflict') return reply('Another request already used this reference. Please submit your updated details again.', 409);
   if (data === 'limited') return reply('Too many requests from this connection. Please call or email us if you need help.', 429);

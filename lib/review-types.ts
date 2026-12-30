@@ -1,6 +1,7 @@
 export const pinFields = 'id,path,anchor,x,y,body,created_at,resolved_at' as const;
 export const reviewPageSize = 50;
 export const reviewPreferenceKey = 'garage-remade-review';
+export const reviewSignOutKey = 'garage-remade-review-sign-out';
 
 export function reviewOffset(value: unknown) {
   const offset = typeof value === 'string' && /^\d{1,7}$/.test(value) ? Number(value) : 0;
